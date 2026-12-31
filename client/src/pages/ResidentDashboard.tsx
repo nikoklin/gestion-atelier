@@ -195,7 +195,11 @@ export default function ResidentDashboard() {
     );
   }
 
-  const { resident, activePackage, nextPackage, attendances } = data;
+  const { resident, activePackage, nextPackage, attendances, outOfPackageMinutes } = data;
+  // Le forfait affiché peut être le dernier, déjà terminé (date de fin passée ou heures épuisées).
+  const packageEndedByDate = !!activePackage?.endDate && new Date(activePackage.endDate) < new Date();
+  const packageExhausted = !!activePackage && activePackage.totalHours - activePackage.usedHours <= 0;
+  const packageFinished = !!activePackage && (packageEndedByDate || packageExhausted);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
@@ -310,7 +314,12 @@ export default function ResidentDashboard() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Package className="h-5 w-5" />
-              Mon Forfait Actif
+              {packageFinished ? "Mon dernier forfait" : "Mon Forfait Actif"}
+              {packageFinished && (
+                <span className="inline-flex items-center rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700 ring-1 ring-inset ring-red-600/20">
+                  Terminé
+                </span>
+              )}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -323,19 +332,29 @@ export default function ResidentDashboard() {
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground">Heures restantes</p>
-                    <p className={`text-lg font-semibold ${
-                      getRemainingHours(activePackage).isNegative 
-                        ? 'text-red-600' 
-                        : 'text-green-600'
-                    }`}>
-                      {getRemainingHours(activePackage).text}
-                    </p>
+                    {packageEndedByDate && !packageExhausted ? (
+                      <p className="text-lg font-semibold text-muted-foreground">Forfait terminé</p>
+                    ) : (
+                      <p className={`text-lg font-semibold ${
+                        getRemainingHours(activePackage).isNegative || packageExhausted
+                          ? 'text-red-600'
+                          : 'text-green-600'
+                      }`}>
+                        {getRemainingHours(activePackage).text}
+                      </p>
+                    )}
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground">Date d'expiration</p>
                     <p className="text-lg font-semibold">{activePackage.endDate ? formatDate(activePackage.endDate) : <span className="text-muted-foreground italic">En attente</span>}</p>
                   </div>
                 </div>
+                {outOfPackageMinutes > 0 && (
+                  <div className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800 ring-1 ring-inset ring-red-600/20">
+                    <strong>{formatDuration(outOfPackageMinutes)} hors forfait</strong> (séances faites sans forfait valable).
+                    Elles seront déduites de ton prochain forfait.
+                  </div>
+                )}
                 {nextPackage && (
                   <div className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800 ring-1 ring-inset ring-amber-600/20">
                     Forfait suivant déjà payé : <strong>{getPackageLabel(nextPackage.packageType)}</strong>.
@@ -360,6 +379,11 @@ export default function ResidentDashboard() {
                 <Package className="h-12 w-12 mx-auto mb-4 opacity-50" />
                 <p>Aucun forfait actif</p>
                 <p className="text-sm mt-2">Tu peux régler un nouveau forfait ci-dessous.</p>
+                {outOfPackageMinutes > 0 && (
+                  <p className="text-sm mt-3 font-semibold text-red-700">
+                    {formatDuration(outOfPackageMinutes)} hors forfait, qui seront déduites de ton prochain forfait.
+                  </p>
+                )}
               </div>
             )}
           </CardContent>
@@ -415,7 +439,7 @@ export default function ResidentDashboard() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Clock className="h-5 w-5" />
-              Pointages du forfait en cours
+              Mes pointages
             </CardTitle>
             <CardDescription>
               {attendances?.length || 0} pointage(s) • Temps total : {getTotalTime()}
@@ -471,7 +495,10 @@ export default function ResidentDashboard() {
                           </TableCell>
                           <TableCell>
                             {attendance.durationMinutes ? (
-                              <span className="font-medium">{formatDuration(attendance.durationMinutes)}</span>
+                              <span className={`font-medium ${attendance.outOfPackage ? "text-red-600" : ""}`}>
+                                {formatDuration(attendance.durationMinutes)}
+                                {attendance.outOfPackage && <span className="ml-1 text-xs font-normal">(hors forfait)</span>}
+                              </span>
                             ) : (
                               <span className="text-muted-foreground">-</span>
                             )}

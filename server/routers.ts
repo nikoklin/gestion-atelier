@@ -483,11 +483,15 @@ export const appRouter = router({
             endDate: activePackage.endDate,
           },
           nextPackage: nextPackage && { packageType: nextPackage.packageType },
+          // Heures hors forfait en attente (déduites du prochain forfait).
+          outOfPackageMinutes: resident.outOfPackageMinutes ?? 0,
           attendances: attendances.map((a) => ({
             id: a.id,
             checkInTime: a.checkInTime,
             checkOutTime: a.checkOutTime,
             durationMinutes: a.durationMinutes,
+            // Séance comptée hors forfait (aucun forfait valable ce jour-là).
+            outOfPackage: a.packageId === null && a.attendanceType === "normal",
           })),
         };
       }),
