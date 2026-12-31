@@ -1,0 +1,7 @@
+#!/bin/zsh -l
+# Sauvegarde des données de l'atelier sur le disque LaCie (tâche launchd
+# com.atourdebras.sauvegarde-locale : chaque soir à 22h30 et au branchement d'un disque).
+# Ce fichier existe pour que la tâche apparaisse sous le nom « sauvegarde-atelier »
+# dans Réglages Système → Ouverture et extensions.
+cd /Users/agnesnico/Developer/gestion-atelier || exit 1
+exec /opt/homebrew/bin/npx tsx scripts/local-backup.ts "/Volumes/LaCie/Sauvegardes atelier"
