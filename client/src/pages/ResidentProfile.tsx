@@ -507,10 +507,16 @@ const utils = trpc.useUtils();
     <div className="container mx-auto py-4 md:py-8 space-y-4 md:space-y-6">
       {/* En-tête avec bouton retour */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Button variant="ghost" size="sm" onClick={() => setLocation("/residents")}>
-          <ArrowLeft className="mr-2 h-4 w-4" />
-          Retour
-        </Button>
+        <div className="flex items-center gap-2 min-w-0">
+          <Button variant="ghost" size="sm" onClick={() => setLocation("/residents")}>
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Retour
+          </Button>
+          {/* Nom du résident, visible sur tous les onglets : prénom + initiale du nom. */}
+          <h1 className="text-lg md:text-xl font-semibold truncate">
+            {resident.firstName}{resident.lastName ? ` ${resident.lastName.trim().charAt(0).toUpperCase()}.` : ""}
+          </h1>
+        </div>
         <div className="flex flex-wrap gap-2">
           <Button
             variant="outline"
