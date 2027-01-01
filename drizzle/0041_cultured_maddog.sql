@@ -1,0 +1,1 @@
+ALTER TABLE `residents` ADD `shelfTicktickTaskRef` varchar(100);

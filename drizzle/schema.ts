@@ -35,6 +35,7 @@ export const residents = mysqlTable("residents", {
   outOfPackageMinutes: int("outOfPackageMinutes").default(0).notNull(), // Cumul des minutes hors forfait EN ATTENTE (dépassements non encore reportés ni abandonnés)
   settledOutOfPackageMinutes: int("settledOutOfPackageMinutes").default(0).notNull(), // Minutes hors forfait SOLDÉES (abandonnées à la création d'un forfait), à ne plus recompter
   shelfNumber: varchar("shelfNumber", { length: 20 }), // Numéro d'étagère attribué au résident
+  shelfTicktickTaskRef: varchar("shelfTicktickTaskRef", { length: 100 }), // Tâche TickTick « étagère à vider » ("projectId/taskId"), cochée quand l'étagère est vidée
   artistSignature: mediumtext("artistSignature"), // Signature artistique en base64 (image PNG)
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),

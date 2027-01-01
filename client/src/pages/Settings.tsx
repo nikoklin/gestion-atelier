@@ -964,6 +964,7 @@ function TickTickCard() {
     onError: (err) => toast.error(err.message),
   });
   const current = settings?.ticktickEmail ?? "";
+  const { data: api } = trpc.atelierSettings.ticktickStatus.useQuery();
   return (
     <Card className="mb-6">
       <CardHeader>
@@ -978,8 +979,25 @@ function TickTickCard() {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
+        {api?.status === "ok" ? (
+          <p className="text-sm rounded-md border border-green-200 bg-green-50 text-green-800 p-3">
+            Connecté à TickTick par l'API : les tâches arrivent avec un rappel (notification sur le téléphone),
+            et la tâche « étagère à vider » est cochée toute seule quand tu cliques « Étagère vidée »
+            (ou quand le résident renouvelle son forfait).
+          </p>
+        ) : api?.status === "refused" ? (
+          <p className="text-sm rounded-md border border-red-200 bg-red-50 text-red-800 p-3">
+            Le jeton TickTick (variable TICKTICK_API_TOKEN sur Railway) est refusé : recrée-le dans TickTick
+            (Paramètres → Compte → API Token) et remplace-le sur Railway. En attendant, l'adresse e-mail ci-dessous sert de secours.
+          </p>
+        ) : api ? (
+          <p className="text-sm rounded-md border bg-muted/50 text-muted-foreground p-3">
+            Pas de jeton TickTick (variable TICKTICK_API_TOKEN sur Railway) : les tâches passent par l'adresse e-mail
+            ci-dessous, sans rappel, et ne sont pas cochées automatiquement.
+          </p>
+        ) : null}
         <div className="space-y-1 max-w-md">
-          <Label htmlFor="ticktick-email">Adresse TickTick « ajouter des tâches par e-mail »</Label>
+          <Label htmlFor="ticktick-email">Adresse TickTick « ajouter des tâches par e-mail » (secours)</Label>
           <Input id="ticktick-email" type="email" autoComplete="off" placeholder="laisser vide pour désactiver"
             value={address} onChange={(e) => setAddress(e.target.value)} />
         </div>

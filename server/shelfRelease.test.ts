@@ -5,15 +5,15 @@
  * Résidents de test sans e-mail ; aucun envoi réel n'est déclenché ici.
  */
 import "dotenv/config";
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { getDb } from "./db";
 import * as db from "./db";
 import { residents, packages, attendances } from "../drizzle/schema";
-import { renderShelfReleasedEmail, renderShelfNoticeForAtelier, pickShelfToRelease } from "./shelfService";
+import { renderShelfReleasedEmail, renderShelfNoticeForAtelier, pickShelfToRelease, closeShelfTask } from "./shelfService";
 
 const d = (s: string) => new Date(s);
-const IDS = [990020, 990021, 990022, 990023, 990024, 990025, 990026];
+const IDS = [990020, 990021, 990022, 990023, 990024, 990025, 990026, 990027];
 
 async function cleanup() {
   const database = await getDb();
@@ -116,6 +116,35 @@ describe.skipIf(!process.env.DATABASE_URL)("Étagère à vider (J+7 après la fi
     // L'atelier libère l'étagère : le résident sort de la liste.
     await db.updateResident(IDS[6], { shelfNumber: null });
     expect((await db.findShelvesToEmpty(now)).some((s) => s.residentId === IDS[6])).toBe(false);
+  });
+});
+
+describe.skipIf(!process.env.DATABASE_URL)("Tâche TickTick « étagère à vider »", () => {
+  const originalToken = process.env.TICKTICK_API_TOKEN;
+  beforeAll(cleanup);
+  afterAll(async () => {
+    vi.unstubAllGlobals();
+    if (originalToken === undefined) delete process.env.TICKTICK_API_TOKEN;
+    else process.env.TICKTICK_API_TOKEN = originalToken;
+    await cleanup();
+  });
+
+  it("étagère vidée ou forfait renouvelé : la tâche est cochée puis oubliée ; en cas d'échec, gardée pour réessayer", async () => {
+    process.env.TICKTICK_API_TOKEN = "jeton-de-test";
+    await newResident(IDS[7], { isActive: false, shelfTicktickTaskRef: "inbox99/t7" });
+    const urls: string[] = [];
+
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => { urls.push(url); return new Response(null, { status: 500 }); }));
+    await closeShelfTask(IDS[7]);
+    expect((await db.getResidentByIdAnyStatus(IDS[7]))?.shelfTicktickTaskRef).toBe("inbox99/t7");
+
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => { urls.push(url); return new Response(null, { status: 200 }); }));
+    await closeShelfTask(IDS[7]);
+    expect(urls.at(-1)).toBe("https://api.ticktick.com/open/v1/project/inbox99/task/t7/complete");
+    expect((await db.getResidentByIdAnyStatus(IDS[7]))?.shelfTicktickTaskRef).toBeNull();
+
+    await closeShelfTask(IDS[7]); // plus de tâche : aucun appel
+    expect(urls).toHaveLength(2);
   });
 });
 

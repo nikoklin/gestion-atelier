@@ -198,22 +198,30 @@ export function alertTaskText(html: string): string {
 
 /**
  * Alerte destinée à l'atelier (étagère à vider, contrôle quotidien, paiement d'un
- * résident archivé) : e-mail habituel, plus une copie en texte vers l'adresse
- * « ajouter des tâches par e-mail » de TickTick si elle est réglée dans Paramètres
- * (le sujet devient le titre de la tâche, le texte sa description).
- * Renvoie le résultat de l'e-mail à l'atelier.
+ * résident archivé) : e-mail habituel, plus une tâche TickTick (le sujet devient le
+ * titre, le texte la description) :
+ * - par l'API si TICKTICK_API_TOKEN est réglé (tâche avec rappel, cochable plus tard) ;
+ * - sinon, ou si l'API échoue, par l'adresse « ajouter des tâches par e-mail » réglée
+ *   dans Paramètres (tâche sans rappel).
+ * Renvoie le résultat de l'e-mail à l'atelier et la référence de la tâche créée par l'API.
  */
-export async function sendAtelierAlert(subject: string, html: string): Promise<boolean> {
+export async function sendAtelierAlert(subject: string, html: string): Promise<{ sent: boolean; ticktickTaskRef: string | null }> {
   const to = getAtelierNotificationEmail();
   const sent = to ? await sendEmail(to, subject, html) : false;
+  let ticktickTaskRef: string | null = null;
   try {
-    const settings = await db.getAtelierSettings();
-    const ticktick = settings?.ticktickEmail?.trim();
-    if (ticktick) await sendTextEmail(ticktick, subject, alertTaskText(html));
+    const text = alertTaskText(html);
+    const { createTickTickTask, isTickTickApiConfigured } = await import("./ticktickApi");
+    if (isTickTickApiConfigured()) ticktickTaskRef = await createTickTickTask({ title: subject, content: text });
+    if (!ticktickTaskRef) {
+      const settings = await db.getAtelierSettings();
+      const ticktick = settings?.ticktickEmail?.trim();
+      if (ticktick) await sendTextEmail(ticktick, subject, text);
+    }
   } catch (error) {
     console.error("[Email] Copie TickTick en échec:", error);
   }
-  return sent;
+  return { sent, ticktickTaskRef };
 }
 
 // E-mail en texte seul (copie TickTick : la description de la tâche reste lisible).
@@ -638,7 +646,7 @@ export async function sendArchivedResidentPaymentAlert(
       <p>Pour traiter le paiement : ouvre la page des résidents archivés, restaure ce résident, puis crée son forfait (et réattribue-lui une étagère).</p>
       <p style="color: #7a6040; font-size: 13px;">Référence du paiement Wix : ${wixPaymentId}</p>
     `, { closing: false, actionButton: { href: `${getPublicSiteUrl()}/archived`, label: "Ouvrir les résidents archivés" } });
-  const sent = await sendAtelierAlert(subject, html);
+  const { sent } = await sendAtelierAlert(subject, html);
   await db.createEmailLog({ residentId: resident.id, packageId: null, emailType: 'payment_queued', recipientEmail: to, subject, success: sent }).catch(() => {});
   return sent;
 }

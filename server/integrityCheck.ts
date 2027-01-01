@@ -311,7 +311,7 @@ export async function runNightlyMaintenance(): Promise<{ residents: number; anom
   const email = buildIntegrityEmail(anomalies);
   let emailSent = false;
   const to = getAtelierNotificationEmail();
-  if (email && to) emailSent = await sendAtelierAlert(email.subject, email.html);
+  if (email && to) emailSent = (await sendAtelierAlert(email.subject, email.html)).sent;
 
   console.log(`[Integrity] ${count} résidents recalculés, ${anomalies.length} point(s) à vérifier, e-mail ${emailSent ? "envoyé" : "non envoyé"}.`);
   return { residents: count, anomalies: anomalies.length, emailSent };

@@ -59,12 +59,28 @@ export async function sendShelfReleaseNotice(c: db.ShelfSituation): Promise<bool
   if (!atelierEmail) return false;
 
   const { subject, html } = renderShelfNoticeForAtelier(c);
-  const sent = await sendAtelierAlert(subject, html);
+  const { sent, ticktickTaskRef } = await sendAtelierAlert(subject, html);
+  if (ticktickTaskRef) await db.updateResident(c.residentId, { shelfTicktickTaskRef: ticktickTaskRef }).catch(() => {});
   await db
     .createEmailLog({ residentId: c.residentId, packageId: c.packageId, emailType: "shelf_release", recipientEmail: atelierEmail, subject, success: sent })
     .catch(() => {});
   if (sent) await db.updatePackage(c.packageId, { shelfEmailSent: true });
   return sent;
+}
+
+// La tâche TickTick « étagère à vider » n'a plus lieu d'être (étagère vidée, ou
+// nouveau forfait : le résident garde son étagère) : on la coche et on l'oublie.
+// Ne lève jamais d'erreur (ne doit pas bloquer l'action en cours).
+export async function closeShelfTask(residentId: number): Promise<void> {
+  try {
+    const resident = await db.getResidentByIdAnyStatus(residentId);
+    const ref = resident?.shelfTicktickTaskRef;
+    if (!ref) return;
+    const { completeTickTickTask } = await import("./ticktickApi");
+    if (await completeTickTickTask(ref)) await db.updateResident(residentId, { shelfTicktickTaskRef: null });
+  } catch (error) {
+    console.error("[Shelf] Tâche TickTick non cochée:", error);
+  }
 }
 
 // Étagère à faire vider : seulement quand il n'en reste plus aucune de libre,

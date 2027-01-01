@@ -207,6 +207,9 @@ export async function processWixPaymentEvent(event: any): Promise<void> {
 
     if (autoActivate) {
       await db.fullRecalculateResident(resident.id);
+      // Forfait renouvelé : il garde son étagère, l'éventuelle tâche « étagère à vider » est close.
+      const { closeShelfTask } = await import("./shelfService");
+      await closeShelfTask(resident.id);
     }
 
     console.log(

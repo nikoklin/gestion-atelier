@@ -709,6 +709,8 @@ export const appRouter = router({
         if (!resident) throw new TRPCError({ code: "NOT_FOUND", message: "Résident non trouvé" });
         const shelfNumber = (resident.shelfNumber ?? "").trim();
         await db.updateResident(input.residentId, { shelfNumber: null });
+        const { closeShelfTask } = await import("./shelfService");
+        await closeShelfTask(input.residentId);
 
         let emailSent = false;
         if (shelfNumber) {
@@ -911,6 +913,9 @@ export const appRouter = router({
             await db.updatePackage(newPackageId, { deductedMinutes: carry });
             await db.fullRecalculateResident(input.residentId);
           }
+          // Forfait renouvelé : il garde son étagère, l'éventuelle tâche « étagère à vider » est close.
+          const { closeShelfTask } = await import("./shelfService");
+          await closeShelfTask(input.residentId);
         }
 
         return { success: true, queued: false, packageId: newPackageId, expectedStart: null as Date | null };
@@ -964,6 +969,9 @@ export const appRouter = router({
           ...(endDate ? { endDate } : {}),
         } as any);
         await db.fullRecalculateResident(pkg.residentId);
+        // Forfait renouvelé : il garde son étagère, l'éventuelle tâche « étagère à vider » est close.
+        const { closeShelfTask } = await import("./shelfService");
+        await closeShelfTask(pkg.residentId);
         // Envoyer un email de confirmation au résident
         try {
           const resident = await db.getResidentById(pkg.residentId);
@@ -1681,6 +1689,12 @@ export const appRouter = router({
     getPaymentLinksStatus: protectedProcedure.query(async () => {
       const { checkWixPaymentLinksConnection } = await import("./wixPaymentLinkService");
       return await checkWixPaymentLinksConnection();
+    }),
+
+    // Connexion à l'API TickTick (jeton TICKTICK_API_TOKEN) : absent / ok / refused.
+    ticktickStatus: protectedProcedure.query(async () => {
+      const { checkTickTickConnection } = await import("./ticktickApi");
+      return { status: await checkTickTickConnection() };
     }),
 
     // Lance le contrôle d'incohérences à la demande (sans envoyer d'e-mail) pour vérifier sans attendre la nuit.
