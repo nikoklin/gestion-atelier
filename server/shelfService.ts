@@ -76,7 +76,11 @@ export async function closeShelfTask(residentId: number): Promise<void> {
     const resident = await db.getResidentByIdAnyStatus(residentId);
     const ref = resident?.shelfTicktickTaskRef;
     if (!ref) return;
-    const { completeTickTickTask } = await import("./ticktickApi");
+    const { completeTickTickTask, isTickTickApiConfigured } = await import("./ticktickApi");
+    if (!isTickTickApiConfigured()) {
+      console.warn("[Shelf] Tâche TickTick non cochée : variable TICKTICK_API_TOKEN absente.");
+      return;
+    }
     if (await completeTickTickTask(ref)) await db.updateResident(residentId, { shelfTicktickTaskRef: null });
   } catch (error) {
     console.error("[Shelf] Tâche TickTick non cochée:", error);
